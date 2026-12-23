@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { validateCustomBaseUrl } = require('./urlGuard');
 
 /**
  * 계정 프로필 + 비밀 암호화.
@@ -245,11 +246,10 @@ function updateSettings(id, { provider, model, apiKey, baseURL, xferConsent }) {
 
   if (VALID_PROVIDERS.includes(provider)) s.provider = provider;
   if (typeof model === 'string') s.model = model.trim().slice(0, 60);
-  // 커스텀 엔드포인트 주소(비밀 아님). http(s)만 허용.
+  // 커스텀 엔드포인트 주소(비밀 아님). http(s) + 외부 주소만 허용(SSRF 방지).
   if (typeof baseURL === 'string') {
     const b = baseURL.trim().slice(0, 200);
-    if (b === '' || /^https?:\/\//i.test(b)) s.baseURL = b;
-    else throw new Error('엔드포인트 주소는 http:// 또는 https:// 로 시작해야 합니다.');
+    s.baseURL = b === '' ? '' : validateCustomBaseUrl(b);
   }
   // 국외 이전 동의는 키가 실제로 저장되기 전에 확인한다.
   if (xferConsent === true) {

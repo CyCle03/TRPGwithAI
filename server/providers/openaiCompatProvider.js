@@ -1,5 +1,7 @@
 'use strict';
 
+const { assertSafeExternalUrl } = require('../urlGuard');
+
 /**
  * OpenAI 호환(chat/completions) provider 팩토리.
  * OpenAI, DeepSeek, xAI(Grok) 등 OpenAI 호환 엔드포인트를 base URL로 지원한다.
@@ -266,9 +268,10 @@ function makeProvider({
     /qwen3|deepseek-r1|\br1\b|reason|think/i.test(String(model || defaultModel));
   const noThinkFor = (model) => autoNoThink && isReasoningModel(model);
   const withNoThink = (system, model) => (noThinkFor(model) ? `${system}\n/no_think` : system);
-  const resolveBase = (callBaseURL) => {
+  const resolveBase = async (callBaseURL) => {
     const b = dynamicBaseURL ? normBase(callBaseURL) : baseURL;
     if (!b) throw new Error(`${name} 엔드포인트 주소(baseURL)를 설정에서 입력하세요. 예: http://호스트:11434/v1`);
+    if (dynamicBaseURL) await assertSafeExternalUrl(b);
     return b;
   };
   const resolveKey = (apiKey) => {
@@ -281,11 +284,11 @@ function makeProvider({
     DEFAULT_MODEL: defaultModel,
     async generate({ apiKey, model, baseURL: cbu, staticSystem, dynamicSystem, messages, lang }) {
       const system = `${staticSystem}\n\n${dynamicSystem}\n\n${gmJsonHint(lang)}`;
-      return chat(resolveBase(cbu), resolveKey(apiKey), model, defaultModel, system, messages, true, undefined, timeoutMs);
+      return chat(await resolveBase(cbu), resolveKey(apiKey), model, defaultModel, system, messages, true, undefined, timeoutMs);
     },
     async generateSuggestions({ apiKey, model, baseURL: cbu, staticSystem, dynamicSystem, messages, lang }) {
       const system = `${staticSystem}\n\n${dynamicSystem}\n\n${suggestJsonHint(lang)}`;
-      const text = await chat(resolveBase(cbu), resolveKey(apiKey), model, defaultModel, system, messages, true, undefined, timeoutMs);
+      const text = await chat(await resolveBase(cbu), resolveKey(apiKey), model, defaultModel, system, messages, true, undefined, timeoutMs);
       try {
         const obj = JSON.parse(text);
         return JSON.stringify(obj.suggestions || []);
@@ -296,7 +299,7 @@ function makeProvider({
     // 캐릭터 챗: JSON 모드 없이 일반 텍스트
     async generateChat({ apiKey, model, baseURL: cbu, system, messages, maxTokens }) {
       return chat(
-        resolveBase(cbu),
+        await resolveBase(cbu),
         resolveKey(apiKey),
         model,
         defaultModel,
@@ -311,7 +314,7 @@ function makeProvider({
     /** 스트리밍 캐릭터 챗 — 생성되는 대로 onChunk로 흘려보낸다. */
     async generateChatStream({ apiKey, model, baseURL: cbu, system, messages, maxTokens, onChunk }) {
       return chatStream(
-        resolveBase(cbu),
+        await resolveBase(cbu),
         resolveKey(apiKey),
         model,
         defaultModel,
@@ -325,7 +328,7 @@ function makeProvider({
     },
     /** 사용 가능한 모델 목록 (OpenAI 호환 GET /models). 로컬(Ollama)은 키 없이도 가능. */
     async listModels({ apiKey, baseURL: cbu }) {
-      const base = resolveBase(cbu);
+      const base = await resolveBase(cbu);
       const res = await fetch(`${base}/models`, {
         headers: { Authorization: `Bearer ${resolveKey(apiKey)}` },
       });
