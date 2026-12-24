@@ -333,7 +333,7 @@ app.get('/', page('index.html'));
 app.get('/play', page('play.html'));
 app.get('/chat', page('chat.html'));
 
-app.use(express.static(PUBLIC_DIR));
+app.use(express.static(PUBLIC_DIR, { etag: true, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
 // ---------- 소켓 인증 ----------
 io.use((socket, next) => {
