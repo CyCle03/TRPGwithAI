@@ -90,6 +90,9 @@ jobs:
           fi
           echo "외부 리소스 없음"
 
+      - name: 단위 및 자산 버전 테스트
+        run: npm ci && npm test
+
       - name: Pull latest & restart service
         run: |
           set -e
